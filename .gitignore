@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 환경/비밀
+.env
+.env.local
+*.pem
+
+# 데이터(선택: 실제 재고/발주는 제외하고 빈 샘플만 올릴 수 있음)
+# data/*.json
+# data/*.jsonl
+
+# 로그/캐시
+*.log
+.cache/
+
+# Hugging Face 캐시
+.cache/
+
+# OS
+.DS_Store
+Thumbs.db

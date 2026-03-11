@@ -1,0 +1,9 @@
+# Hugging Face smolagents - 간단한 AI 에이전트 구축 (huggingface-hub<1.0 필요)
+huggingface-hub>=0.31.2,<1.0.0
+smolagents[toolkit]>=0.1.0
+# 시계열 수요예측 (날짜·환율·날씨 기온) 선형 회귀
+numpy>=1.20.0
+# 로컬 모델 실행 시 (TransformersModel). 5.x는 huggingface-hub 1.x 필요해 smolagents와 충돌
+transformers>=4.40.0,<5.0
+torch>=2.0.0
+accelerate>=0.30.0
