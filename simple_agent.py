@@ -2,15 +2,20 @@
 Hugging Face smolagents 기반 재고관리 AI 에이전트
 - 재고 조회 후 부족 시 이벤트 발송
 - 수요예측: 통계 안전재고 + AI(매출/매입/재고/날씨/환율)로 추천 재고 산출 → 발주서만 생성(실제 매입 없음)
-- 발주서만 있고 미입고인 수량도 포함해 재고 관리
+- 발주서만 있고 미입고인 수량도 포함해 재고 관리12111111
 """
 import hashlib
 import json
 import os
+import sys
 import time
 import uuid
+import warnings
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+# pad token = eos token 일 때 나오는 attention_mask 경고 (smolagents 내부 호출이라 직접 수정 불가)
+warnings.filterwarnings("ignore", message=".*attention mask.*pad token.*eos token.*", category=UserWarning)
 
 from smolagents import tool, CodeAgent
 
@@ -191,7 +196,7 @@ def _ols_3x3(XtX, Xty):
     ]
     return [inv[i][0] * Xty[0] + inv[i][1] * Xty[1] + inv[i][2] * Xty[2] for i in range(3)]
 
-
+ 
 def _apply_recent_correction(model_forecast: float, history: list, sales_list: list) -> float:
     """
     배치 학습 이후 누적된 최근 N일 실제 매출로 예측을 실시간 보정.
@@ -704,6 +709,10 @@ def emit_low_stock_event(item_name: str, current_qty: int, reason: str) -> str:
     return f"low_stock 이벤트 발송 완료: {item_name} (현재 {current_qty}개, 사유: {reason})"
 
 
+
+
+
+
 def create_agent(use_local_model: bool = False):
     """사용할 백엔드에 따라 에이전트 생성."""
     if use_local_model:
@@ -723,6 +732,10 @@ def create_agent(use_local_model: bool = False):
         from smolagents import InferenceClientModel
         model_id = os.environ.get("HF_MODEL_ID", "HuggingFaceTB/SmolLM2-1.7B-Instruct")
         model = InferenceClientModel(model_id=model_id)
+    # 프로젝트 루트를 path에 넣어 에이전트 실행 시 web_search 스텁 등 로컬 모듈 import 가능
+    _project_root = Path(__file__).resolve().parent
+    if str(_project_root) not in sys.path:
+        sys.path.insert(0, str(_project_root))
     return CodeAgent(
         tools=[
             list_products,
@@ -738,6 +751,7 @@ def create_agent(use_local_model: bool = False):
             emit_low_stock_event,
         ],
         model=model,
+        additional_authorized_imports=["web_search", "json", "pathlib"],
     )
 
 
@@ -888,6 +902,11 @@ def main():
         action="store_true",
         help="실시간 파일 감시: data/inventory.json 변경 시 재고 부족이 있으면 지능형 에이전트 1회 실행. 디바운스 적용. 중단: Ctrl+C.",
     )
+    parser.add_argument(
+        "--chat",
+        action="store_true",
+        help="대화 모드: 입력할 때마다 모델이 답변. 빈 줄 또는 '종료' 입력 시 끝.",
+    )
     args = parser.parse_args()
 
     # 입고 처리만 할 때는 HF_TOKEN 없이 실행 가능
@@ -1008,6 +1027,22 @@ def main():
         print("모드: 자동 모니터링 (재고 부족 시 이벤트 발송)\n")
         result = agent.run(task)
         print(f"결과: {result}")
+    elif args.chat:
+        print("대화 모드 (재고 에이전트). 빈 줄 또는 '종료' 입력 시 끝.\n", flush=True)
+        while True:
+            try:
+                user = input("You> ").strip()
+                if not user or user in ("종료", "quit", "exit", "q"):
+                    print("대화 종료.")
+                    break
+                result = agent.run(user)
+                print(f"\nAgent> {result}\n", flush=True)
+            except KeyboardInterrupt:
+                print("\n대화 종료.")
+                break
+            except EOFError:
+                break
+        return
     else:
         task = args.task or "노트북이랑 키보드 재고가 각각 몇 개야?"
         print(f"질문: {task}\n")
